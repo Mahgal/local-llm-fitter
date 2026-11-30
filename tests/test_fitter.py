@@ -72,3 +72,20 @@ def test_unknown_quant_rejected_and_table_is_valid():
     assert len(MODELS) >= 12
     for m in MODELS:
         assert m["params_b"] > 0 and m["active_params_b"] <= m["params_b"]
+
+
+def test_zero_ram_machine_recommends_nothing():
+    tiers = classify(MODELS, Hardware(total_ram_gb=0, available_ram_gb=0))
+    assert tiers["recommended"] == [] and tiers["max_fit"] == []
+    assert len(tiers["not_recommended"]) == len(MODELS)
+
+
+def test_huge_ram_machine_fits_everything_at_q4():
+    tiers = classify(MODELS, Hardware(total_ram_gb=4096, available_ram_gb=4096))
+    assert tiers["not_recommended"] == []
+    assert len(tiers["recommended"]) + len(tiers["max_fit"]) == len(MODELS)
+
+
+def test_estimate_is_monotonic_in_params():
+    sizes = [estimate_gb(p, "Q4") for p in (1, 7, 14, 70, 405)]
+    assert sizes == sorted(sizes) and len(set(sizes)) == len(sizes)

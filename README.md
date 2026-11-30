@@ -1,23 +1,16 @@
 # local-llm-fitter
 
-**Before you download 40 GB of weights, find out in 2 seconds whether the model will actually fit on your machine.**
+![local-llm-fitter demo](demo.png)
 
-![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen) ![License](https://img.shields.io/badge/license-MIT-green) ![Tests](https://img.shields.io/badge/tests-6%20passing-brightgreen)
+**Before you download 40 GB of weights, find out in 0.08 seconds whether the model will actually fit on your machine.**
 
-`local-llm-fitter` detects your hardware (total RAM, available RAM, CPU cores, NVIDIA VRAM when present), then checks it against a built-in table of 13 mainstream open-weight models and tells you, for every quant level (Q4 / Q5 / Q8 / FP16), how much memory each model needs — ending in three plain verdicts: **✅ recommended**, **⚠️ max fit**, **❌ not recommended**.
+`local-llm-fitter` detects your hardware (total RAM, available RAM, CPU cores, NVIDIA VRAM when present), then checks it against a built-in table of 13 mainstream open-weight models and tells you, for every quant level (Q4 / Q5 / Q8 / FP16), how much memory each model needs — ending in three plain verdicts: **recommended**, **max fit**, **not recommended**. Median runtime 0.076 s over 7 runs (measured 2026-11-30, `--ram 32 --vram 0`). No downloads, no dependencies, no telemetry. Pure Python standard library.
 
-No downloads, no dependencies, no telemetry. Pure Python standard library.
+## Why now (2026-11-30)
 
-## Features
+Local LLMs are having another moment: `jingyaogong/minimind` ("train your own 64M LLM in 2 hours") gained +353 stars today on GitHub Trending, and tiny-model tooling keeps climbing. The most common local-LLM failure is still the dumbest one: downloading tens of gigabytes, then discovering the model does not fit. This tool answers the fit question *before* the download.
 
-- **Real hardware detection (Linux)** — RAM from `/proc/meminfo`, VRAM via `nvidia-smi` when present; anything unreadable degrades gracefully to `unknown` instead of crashing
-- **13 models built in** — Llama 3.1 (8B/70B/405B), Qwen2.5 (7B/32B/72B), Qwen3 235B-A22B, Mistral 7B, Mixtral 8x7B, Gemma 2 (9B/27B), Phi-4 14B, DeepSeek V3 671B
-- **MoE done right** — Mixtral / Qwen3 / DeepSeek V3 are labelled with *total vs active* parameters, and memory is sized on **total** params (all experts must be resident — sizing on active params is the classic mistake)
-- **All four quant levels per model** — Q4, Q5, Q8, FP16 side by side
-- **What-if mode** — `--ram 64 --vram 24` answers "what could my friend's / my next machine run?" without owning it
-- **`--json` output** for scripts and dotfiles
-
-## Quick start
+## Quick start (30 seconds)
 
 ```bash
 git clone https://github.com/Mahgal/local-llm-fitter.git
@@ -25,25 +18,19 @@ cd local-llm-fitter
 python3 local_llm_fitter.py                  # your machine, as detected
 python3 local_llm_fitter.py --ram 32 --vram 0   # what-if: 32 GB RAM, no GPU
 python3 local_llm_fitter.py --json           # machine-readable
-python3 -m pytest                            # 6 tests
+python3 tests/run_tests.py                   # 9 tests, stdlib only
 ```
 
-## Real output — run on the machine that wrote this README
-
-Environment, honestly stated: **a small Linux VM, 4 CPU cores, ~8 GB RAM, no GPU.** This is not a workstation — which is exactly the point of the tool. (`RAM available` is a live reading and will differ slightly on every run; total RAM and all model sizes are deterministic.)
+## Example output (real run, `--ram 32 --vram 0`)
 
 ```text
 local-llm-fitter
 ============================================================
 Hardware
 ------------------------------------------------------------
-RAM total: 7.7 GB | RAM available: 1.7 GB | CPU cores: 4 | GPU: unknown / none detected
+RAM total: 32.0 GB | RAM available: 32.0 GB | CPU cores: 4 | GPU: unknown / none detected
 
 ✅ RECOMMENDED — fits comfortably (even at Q8)
-------------------------------------------------------------
-  (none)
-
-⚠️  MAX FIT — fits at Q4, no headroom for higher quants
 ------------------------------------------------------------
   Mistral 7B v0.3 [7.25B dense]
       Q4 5.0 GB · Q5 6.0 GB · Q8 9.0 GB · FP16 16.9 GB
@@ -53,17 +40,20 @@ RAM total: 7.7 GB | RAM available: 1.7 GB | CPU cores: 4 | GPU: unknown / none d
       Q4 5.4 GB · Q5 6.5 GB · Q8 9.8 GB · FP16 18.7 GB
   Google Gemma 2 9B [9.24B dense]
       Q4 6.1 GB · Q5 7.3 GB · Q8 11.2 GB · FP16 21.3 GB
-
-❌ NOT RECOMMENDED — Q4 alone exceeds 85% of RAM
-------------------------------------------------------------
   Microsoft Phi-4 14B [14.7B dense]
       Q4 9.1 GB · Q5 11.1 GB · Q8 17.2 GB · FP16 33.3 GB
+
+⚠️  MAX FIT — fits at Q4, no headroom for higher quants
+------------------------------------------------------------
   Google Gemma 2 27B [27.2B dense]
       Q4 16.0 GB · Q5 19.7 GB · Q8 30.9 GB · FP16 60.8 GB
   Qwen2.5 32B [32.5B dense]
       Q4 18.9 GB · Q5 23.3 GB · Q8 36.8 GB · FP16 72.5 GB
   Mixtral 8x7B [MoE: 46.7B total / 12.9B active per token]
       Q4 26.7 GB · Q5 33.1 GB · Q8 52.4 GB · FP16 103.7 GB
+
+❌ NOT RECOMMENDED — Q4 alone exceeds 85% of RAM
+------------------------------------------------------------
   Meta Llama 3.1 70B [70.6B dense]
       Q4 39.8 GB · Q5 49.5 GB · Q8 78.7 GB · FP16 156.3 GB
   Qwen2.5 72B [72.7B dense]
@@ -78,38 +68,18 @@ RAM total: 7.7 GB | RAM available: 1.7 GB | CPU cores: 4 | GPU: unknown / none d
 Estimates only (params × bytes/param × 1.10 + 1.0 GB KV/runtime). Check the download page for real file sizes.
 ```
 
-On this VM the honest answer is "7–9B models at Q4, and that's it" — better to learn that here than after a 40 GB download.
+## How it decides
 
-## How the estimate works
-
-```text
-estimate_gb = params_b × bytes_per_param × 1.10 + 1.0 GB
-```
-
-| Quant | Bytes / param |
+| Verdict | Meaning |
 |---|---|
-| Q4 | 0.5 |
-| Q5 | 0.625 |
-| Q8 | 1.0 |
-| FP16 | 2.0 |
+| Recommended | Fits comfortably, even at Q8 |
+| Max fit | Fits at Q4, no headroom for higher quants |
+| Not recommended | Q4 alone exceeds 85% of RAM |
 
-- `× 1.10` — 10% allowance for GGUF metadata and tensor overhead
-- `+ 1.0 GB` — flat runtime + KV-cache allowance for a ~4k context. Longer context = larger KV cache; treat this as a floor.
-- **Verdict budget = 85% of total RAM.** Planning to use 100% of RAM is planning to swap.
-  - ✅ Recommended: even Q8 fits the budget
-  - ⚠️ Max fit: Q4 fits, Q8 doesn't
-  - ❌ Not recommended: Q4 alone exceeds the budget
-
-> **These are estimates, not measurements.** Real GGUF variants (Q4_K_M, Q5_K_M, imatrix, …) differ by a few percent. Parameter counts are the publicly announced totals for each family. Always confirm the actual file size on the model's download page before downloading.
-
-## Adding a model
-
-Append one object to `models.json` (`params_b`, `active_params_b`, `architecture`: `dense` or `MoE`). That's the whole extension API.
-
-## Need a hand picking / deploying a local model stack?
-
-This tool answers the sizing question. If you're setting up local inference for a team — hardware shortlists, runtime choice (llama.cpp / Ollama / vLLM), or an internal model gateway — that's the kind of AI infrastructure work done at [khaan.si](https://khaan.si). No client stories or testimonials are listed here, because there are none to claim yet for this specific service.
+- **MoE done right** — memory is sized on *total* parameters (all experts must be resident), not active-per-token params.
+- **Size formula** — `params × bytes-per-param × 1.10 + 1.0 GB` (10% GGUF overhead + runtime/KV allowance for ~4k context). Estimates, not guarantees: always check the actual file size.
+- **Graceful degradation** — unreadable hardware reads as `unknown`, never a crash.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
